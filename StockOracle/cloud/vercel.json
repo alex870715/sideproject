@@ -1,1 +1,6 @@
-{"framework":null,"functions":{"api/brief.py":{"includeFiles":"desk.py"}}}
+{
+  "framework": null,
+  "functions": {"api/brief.py": {"includeFiles": "{desk.py,symbols.json}"}},
+  "rewrites": [{"source": "/api/morning", "destination": "/api/brief?format=morning"}],
+  "crons": [{"path": "/api/morning", "schedule": "15 22 * * *"}]
+}

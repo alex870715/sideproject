@@ -326,3 +326,22 @@ fieldset small {color:var(--muted);margin-left:auto}
 @media(prefers-reduced-motion:reduce) {
   * {transition:none!important}
 }
+
+/* Symbol finder: constrain long results, keep the apply action in view. */
+#list {display:flex;flex-direction:column;gap:12px}
+#list input[type=search] {border:1px solid var(--stroke);background:var(--soft);border-radius:12px;min-height:46px;padding:10px 14px;width:100%}
+.tabs {display:flex;align-items:center;gap:3px;flex-wrap:wrap}
+.tabs button {font-size:.87rem;flex:auto;min-height:44px;border-radius:10px;color:var(--muted)}
+.tabs button[aria-pressed=true] {background:var(--tint);color:var(--primary)}
+.list-count {font-size:.82rem;color:var(--muted)}
+#list fieldset {overflow:auto;min-width:0;max-height:min(47dvh,410px);overscroll-behavior:contain}
+#list .actions {margin-top:0;border-top:1px solid var(--rule);padding-top:12px;gap:12px}
+#list .primary {padding-inline:12px;font-size:.9rem}
+#list label:hover {background:var(--soft)}
+#list input[type=checkbox] {flex:none;accent-color:var(--primary)}
+#list fieldset button {width:100%;color:var(--primary)}
+#list fieldset small {white-space:nowrap}
+@media(max-width:380px) {
+  #list .actions {gap:8px}
+  #list .primary {font-size:.8rem}
+}

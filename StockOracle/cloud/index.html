@@ -3,17 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <title>市場總覽 · StockOracle</title>
+  <title>晨間日報 · StockOracle</title>
   <link rel="icon" href="/mark.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/daily.css">
+  <link rel="stylesheet" href="/morning.css">
   <script type="module" src="/daily.js"></script>
 </head>
 <body>
   <a class="skip" href="#main">跳到主要內容</a>
   <header class="top">
     <div class="wrap bar">
-      <a class="brand" href="#overview"><img src="/mark.svg" width="34" height="34" alt="">StockOracle</a>
+      <a class="brand" href="#morning"><img src="/mark.svg" width="34" height="34" alt="">StockOracle</a>
       <nav aria-label="主選單">
+        <a href="#morning"><i data-icon="sun"></i>晨間日報</a>
         <a href="#overview"><i data-icon="grid"></i>市場總覽</a>
         <a href="#watch"><i data-icon="star"></i>自選股</a>
         <a href="#journal"><i data-icon="book"></i>看盤筆記</a>
@@ -28,10 +30,11 @@
   <main id="main" tabindex="-1" class="wrap">
     <div class="toolbar">
       <div class="heading">
-        <h1 id="title">台股總覽</h1>
+        <h1 id="title">晨間日報</h1>
         <span id="date"></span>
       </div>
       <div class="tools">
+        <button class="sync" id="morning-refresh"><i data-icon="refresh"></i>重新整理</button>
         <button class="sync" id="refresh" aria-label="更新行情" title="更新行情（行情快取 5 分鐘）">
           <i data-icon="refresh"></i><span id="updated">更新行情</span>
         </button>
@@ -43,12 +46,14 @@
     </div>
     <div id="status" role="status"></div>
     <div id="storage" role="alert"></div>
+    <div id="morning-state" role="status"></div>
+    <section id="morning" hidden aria-label="晨間日報"></section>
     <div id="content" aria-busy="true">
       <div class="board loading" aria-label="載入中"><div></div><div></div></div>
     </div>
     <noscript>請啟用 JavaScript 以檢視每日看盤。</noscript>
     <footer>
-      <span>Yahoo Finance · 收盤日線，非即時報價 · 快取 5 分鐘</span>
+      <span>Yahoo Finance · 收盤日線，非即時報價 · 晨報以台北時間為準</span>
       <button data-action="info"><i data-icon="info"></i>資料說明</button>
     </footer>
   </main>

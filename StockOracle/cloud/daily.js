@@ -1,3 +1,5 @@
+import {picker, extras} from "./picker.js"
+import {loadMorning, morningQuote} from "./morning.js"
 import {aligned, bindChart, chartCard, code, daily, digest, fmt, icon, quotesPanel, signed} from "./visuals.js"
 
 const $ = selector => document.querySelector(selector)
@@ -33,7 +35,7 @@ let data, mode, page, selectedDate
 let order = -1, period = 20, manualMode = false
 let chartQuote
 const labels = {tw:"台股", us:"美股"}
-const views = {overview:"市場總覽", watch:"自選股", journal:"看盤筆記"}
+const views = {morning:"晨間日報", overview:"市場總覽", watch:"自選股", journal:"看盤筆記"}
 const headings = ["盤前觀察", "盤後檢討", "下次追蹤"]
 const marketName = () => labels[market]
 function watchlist() {
@@ -54,9 +56,12 @@ function header() {
   all("[data-mode]").forEach(b => b.setAttribute("aria-pressed", b.dataset.mode === mode))
   all("nav a").forEach(a => a.setAttribute("aria-current", a.hash === "#"+page ? "page" : "false"))
   document.title = views[page] + " · StockOracle"
-  $("#title").textContent = marketName() + (page === "overview" ? "總覽" : views[page])
+  const morning = page === "morning"
+  $("#title").textContent = morning ? views.morning : marketName() + (page === "overview" ? "總覽" : views[page])
+  $("#morning").hidden = $("#morning-state").hidden = $("#morning-refresh").hidden = !morning
+  content.hidden = $("#status").hidden = $("#date").hidden = morning
   $("#mode").hidden = page !== "overview"
-  $("#refresh").hidden = page === "journal"
+  $("#refresh").hidden = page === "journal" || morning
   const date = page === "journal" ? today() : data?.date
   if (date) {
     const weekday = "日一二三四五六"[new Date(date).getUTCDay()]
@@ -70,6 +75,7 @@ function header() {
 
 function render() {
   header()
+  if (page === "morning") return
   if (page === "journal") return journal()
   if (!data) {
     content.innerHTML = pending ? '<div class="board loading"><div></div><div></div></div>'
@@ -120,6 +126,14 @@ async function load() {
     if (!response.ok) throw Error()
     const result = await response.json()
     if (pending !== request) return
+    result.defaults = result.stocks
+    const extra = read("list:"+market,[]).filter(s=>!result.defaults.some(q=>q.symbol===s))
+    if (extra.length) {
+      const additional = await extras(market, extra, request.signal)
+      if (pending !== request) return
+      result.stocks = [...result.defaults,...additional]
+      result.complete &&= additional.every(q=>q.bars.length>=2)
+    }
     if (![result.index,...result.stocks,...result.world].some(q => q.bars.length>1)) throw Error()
     const newDate = data?.date !== result.date
     data = result
@@ -150,33 +164,21 @@ function openDialog(title, body, wide=false) {
 }
 
 function editList() {
-  const tickers = watchlist().map(q=>q.symbol)
-  const choices = data.stocks.map(q =>
-    `<label><input type="checkbox" value="${q.symbol}" ${tickers.includes(q.symbol)?"checked":""}>
-    ${q.name} <small>${code(q.symbol)}</small></label>`)
-  openDialog("編輯"+marketName()+"自選股",`<form id="list">
-    <p>從本市場的焦點股中選擇，清單只儲存在本機。</p>
-    <fieldset aria-label="股票">${choices.join("")}</fieldset>
-    <div class="actions"><button type="button" class="link" data-action="all">全選</button>
-    <button class="primary">套用清單</button></div></form>`)
-  $("#list").onchange = () => {
-    $("#list .primary").disabled = !$("#list input:checked")
-    $("#list .primary").textContent = $("#list input:checked") ? "套用清單" : "至少選擇一檔"
-  }
-  $("#list").onsubmit = e => {
-    e.preventDefault()
-    save("list:"+market,all("#list input:checked").map(item=>item.value))
+  picker(market, watchlist().map(q=>q.symbol),data.defaults,openDialog, async selected=>{
     popup.close()
-    render()
-    $('[data-action="filter"]').focus({preventScroll:true})
-  }
+    save("list:"+market,selected)
+    const requiresMore = selected.some(s=>!data.stocks.some(q=>q.symbol===s))
+    if (requiresMore) await load()
+    else render()
+    $('[data-action="filter"]')?.focus({preventScroll:true})
+  })
 }
 
-function showQuote(symbol) {
-  chartQuote = [...data.stocks,...data.world].find(q => q.symbol === symbol)
+function showQuote(symbol, isMorning = false) {
+  chartQuote = isMorning ? morningQuote(symbol) : [...data.stocks,...data.world].find(q => q.symbol === symbol)
   const id = "detail"
   openDialog("收盤走勢",`<div id="detail" class="chart">${chartCard(chartQuote,id,period)}</div>
-    <div class="actions"><button data-action="append" class="primary">${icon("plus")}加入今日筆記</button></div>`,true)
+    <div class="actions">${isMorning ? "晨報截止時的最近收盤" : `<button data-action="append" class="primary">${icon("plus")}加入今日筆記</button>`}</div>`,true)
   bindChart($("#detail"),chartQuote,period)
 }
 
@@ -247,9 +249,11 @@ function takeNote(q) {
 
 function navigate() {
   const hash = location.hash.slice(1)
-  page = Object.hasOwn(views,hash) ? hash : "overview"
+  page = Object.hasOwn(views,hash) ? hash : "morning"
   if (popup.open) popup.close()
   render()
+  if (page==="morning") loadMorning()
+  else if (page!=="journal" && !pending && (!data || Date.now()-Date.parse(data.asOf)>=300000)) load()
   window.scrollTo(0,0)
 }
 
@@ -266,10 +270,6 @@ const actions = {
   close:() => popup.close(),
   write:() => takeNote(),
   append:() => takeNote(chartQuote),
-  all:() => {
-    all("#list input").forEach(item=>item.checked=true)
-    $("#list").onchange()
-  },
   sort:() => {
     order *= -1
     render()
@@ -285,7 +285,18 @@ $("#theme").onclick = () => {
   save("dark",dark)
 }
 $("#refresh").onclick = load
+$("#morning-refresh").onclick = loadMorning
 all("[data-market]").forEach(b => b.onclick = () => {
+  if (page==="morning") {
+    if (market!==b.dataset.market) {
+      market=b.dataset.market
+      save("market",market)
+      pending?.abort()
+      pending=data=mode=selectedDate=null
+    }
+    location.hash="overview"
+    return
+  }
   if (market === b.dataset.market) return
   market = b.dataset.market
   save("market",market)
@@ -305,6 +316,7 @@ document.addEventListener("click",e => {
   const {quote,action,period:n} = button.dataset
   if (action) actions[action]()
   if (quote) showQuote(quote)
+  if (button.dataset.morning) showQuote(button.dataset.morning,true)
   if (n) {
     const root = button.closest(".chart")
     const q = root.id==="primary"?data.index:chartQuote
@@ -324,7 +336,7 @@ window.onhashchange = () => {
 }
 document.addEventListener("visibilitychange", () => {
   if (document.hidden || pending || popup.open || page === "journal") return
+  if (page === "morning") return loadMorning()
   if (!data || Date.now() - Date.parse(data.asOf) >= 300000) load()
 })
 navigate()
-load()
