@@ -1,94 +1,57 @@
 <!doctype html>
 <html lang="zh-Hant">
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>每日看盤 · StockOracle</title>
-<link rel="stylesheet" href="/market_desk.css">
-<style>
-*{box-sizing:border-box}
-body{max-width:1100px;margin:auto;padding:4vh 16px;color:#12253e;font:16px/1.6 system-ui}
-header,nav,fieldset{display:flex;flex-wrap:wrap;align-items:center;gap:10px;border:none;padding:0}
-header{justify-content:space-between}
-button,textarea{font:inherit;color:inherit;background:white;border:1px solid #bccad8;border-radius:10px;padding:8px 16px;min-height:44px}
-button,label{cursor:pointer}
-button:hover{border-color:#107c76}
-button[aria-pressed=true]{background:#12364a;color:white}
-button:disabled{opacity:.6}
-#status{color:#465a72;font-size:.92rem}
-.bottom{margin-top:20px}
-#notes{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(260px,100%),1fr));gap:12px}
-textarea{display:block;width:100%;margin:8px 0;resize:vertical}
-label{padding:10px 0}
-</style>
-<header><h1 class="mast">StockOracle <span> / 每日看盤</span></h1>
-<button id="refresh">更新行情</button></header>
-<nav aria-label="看盤設定">
-<button data-market="tw">台股</button><button data-market="us">美股</button>
-<button data-mode="pre">盤前</button><button data-mode="post">盤後</button>
-<button id="filter" aria-expanded="false">自選清單</button>
-</nav>
-<form hidden><fieldset></fieldset><button>套用清單</button>　清空顯示全部</form>
-<p id="status" role="status"></p>
-<main></main>
-<h2>每日筆記</h2>
-<div id="notes">
-<label>開始 · 明天要追蹤<textarea rows="3"></textarea></label>
-<label>停止 · 避免再犯<textarea rows="3"></textarea></label>
-<label>延續 · 有效的做法<textarea rows="3"></textarea></label>
-</div>
-<button id="save" disabled>下載筆記</button>
-<p>筆記不會上傳，離開或重新整理前請下載。完整研究工作台請使用本機版。</p>
-<script>
-const $ = s => document.querySelector(s), all = s => [...document.querySelectorAll(s)]
-const lists = {tw:[],us:[]}, drafts = {}
-let market = "tw", mode = "auto", key = "", day = ""
-function toggle(){
-  $("form").hidden = !$("form").hidden
-  $("#filter").setAttribute("aria-expanded", !$("form").hidden)
-}
-async function load(){
-  if (!$("form").hidden) toggle()
-  all("button").forEach(b => b.disabled = true)
-  $("main").replaceChildren()
-  $("#status").textContent = "正在整理市場日線…"
-  const query = new URLSearchParams({market,mode})
-  lists[market].forEach(s => query.append("stock",s))
-  try {
-    const response = await fetch("/api/brief?"+query)
-    if(!response.ok) throw Error()
-    const data = await response.json()
-    all("[data-market]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.market===market))
-    all("[data-mode]").forEach(b=>b.setAttribute("aria-pressed",b.dataset.mode===(data.pre?"pre":"post")))
-    $("#status").textContent = data.messages.join(" · ") + (data.complete?"":" · 部分行情不足，請稍後更新。")
-    $("main").innerHTML = data.html
-    $("fieldset").replaceChildren()
-    for(const [s,name] of Object.entries(data.choices)){
-      const label=document.createElement("label"), input=document.createElement("input")
-      input.type="checkbox"; input.value=s; input.checked=lists[market].includes(s)
-      label.append(input,name); $("fieldset").append(label)
-    }
-    drafts[key]=all("textarea").map(t=>t.value)
-    key=(market==="tw"?"台股":"美股")+"-"+data.date
-    day=data.day
-    all("textarea").forEach((t,i)=>t.value=drafts[key]?.[i]||"")
-  } catch {
-    $("#status").textContent="無法載入行情，請重新選擇市場或稍後更新。"
-  } finally {
-    all("button").forEach(b=>b.disabled=false)
-    $("#save").disabled=!key
-  }
-}
-all("[data-market]").forEach(b=>b.onclick=()=>{market=b.dataset.market;mode="auto";load()})
-all("[data-mode]").forEach(b=>b.onclick=()=>{mode=b.dataset.mode;load()})
-$("#filter").onclick=toggle
-$("form").onsubmit=e=>{e.preventDefault();lists[market]=all("input:checked").map(i=>i.value);load()}
-$("#refresh").onclick=load
-$("#save").onclick=()=>{
-  const text=["# "+key+" · 指數資料日 "+day,...all("textarea").map(t=>"## "+t.parentElement.textContent+"\n"+t.value)].join("\n\n")
-  const a=document.createElement("a")
-  a.href=URL.createObjectURL(new Blob([text],{type:"text/markdown"}))
-  a.download=key+".md";a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)
-}
-load()
-</script>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+  <title>市場總覽 · StockOracle</title>
+  <link rel="icon" href="/mark.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/daily.css">
+  <script type="module" src="/daily.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main">跳到主要內容</a>
+  <header class="top">
+    <div class="wrap bar">
+      <a class="brand" href="#overview"><img src="/mark.svg" width="34" height="34" alt="">StockOracle</a>
+      <nav aria-label="主選單">
+        <a href="#overview"><i data-icon="grid"></i>市場總覽</a>
+        <a href="#watch"><i data-icon="star"></i>自選股</a>
+        <a href="#journal"><i data-icon="book"></i>看盤筆記</a>
+      </nav>
+      <div class="switch markets" role="group" aria-label="市場">
+        <button data-market="tw" aria-pressed="true">台股</button>
+        <button data-market="us" aria-pressed="false">美股</button>
+      </div>
+      <button id="theme" class="round" aria-label="切換深淺色"></button>
+    </div>
+  </header>
+  <main id="main" tabindex="-1" class="wrap">
+    <div class="toolbar">
+      <div class="heading">
+        <h1 id="title">台股總覽</h1>
+        <span id="date"></span>
+      </div>
+      <div class="tools">
+        <button class="sync" id="refresh" aria-label="更新行情" title="更新行情（行情快取 5 分鐘）">
+          <i data-icon="refresh"></i><span id="updated">更新行情</span>
+        </button>
+        <div class="switch" id="mode" role="group" aria-label="看盤時段">
+          <button data-mode="pre"><i data-icon="sun"></i>盤前</button>
+          <button data-mode="post"><i data-icon="moon"></i>盤後</button>
+        </div>
+      </div>
+    </div>
+    <div id="status" role="status"></div>
+    <div id="storage" role="alert"></div>
+    <div id="content" aria-busy="true">
+      <div class="board loading" aria-label="載入中"><div></div><div></div></div>
+    </div>
+    <noscript>請啟用 JavaScript 以檢視每日看盤。</noscript>
+    <footer>
+      <span>Yahoo Finance · 收盤日線，非即時報價 · 快取 5 分鐘</span>
+      <button data-action="info"><i data-icon="info"></i>資料說明</button>
+    </footer>
+  </main>
+  <dialog id="popup" aria-labelledby="popup-heading"></dialog>
+</body>
 </html>

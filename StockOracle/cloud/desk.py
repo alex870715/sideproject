@@ -82,22 +82,31 @@ def rows(title, symbols, data):
     return "".join(parts) + "</section>"
 
 
-def dashboard(market, now, pre, watch, data):
+def closed_series(market, now, watch, data):
+    """One as-of timestamp for all exchanges; never mix an unfinished bar into a close."""
     index = BENCH[market]
     others = OVERSEAS[market]
     end = cutoff(market, now)
-    messages = []
+    closed = {}
     for s in [index] + watch:
-        data[s] = [bar for bar in data[s] if bar[0] <= end]
+        closed[s] = [bar for bar in data[s] if bar[0] <= end]
     # During the next-session preview do not include an overseas intraday candle.
     for s in others:
         if s in ("^TWII", "^GSPC", "^IXIC", "^SOX", "TSM"):
             region = "台股" if s == "^TWII" else "美股"
-            limit = cutoff(region, datetime.now(ZoneInfo(ZONES[region])))
+            limit = cutoff(region, now.astimezone(ZoneInfo(ZONES[region])))
         else:
-            local = datetime.now(ZoneInfo("Asia/Taipei"))
+            local = now.astimezone(ZoneInfo("Asia/Taipei"))
             limit = local.date() - timedelta(days=int(local.hour < 17))
-        data[s] = [bar for bar in data[s] if bar[0] <= limit]
+        closed[s] = [bar for bar in data[s] if bar[0] <= limit]
+    return closed
+
+
+def dashboard(market, now, pre, watch, data):
+    index = BENCH[market]
+    others = OVERSEAS[market]
+    data = closed_series(market, now, watch, data)
+    messages = []
 
     bars = data[index]
     day = bars[-1][0] if bars else None
