@@ -1,7 +1,7 @@
 """
 StockOracle 網頁介面（v2）：
 
-- 首次進入自動跑一次預設清單
+- 首頁為每日看盤，進入研究工作台才跑預設清單
 - 頂部「重新計算」、欄位篩選與彩色排名
 - 個股頁：可選日／週／月 K（Yahoo 區間）；畫面上方調整抓取範圍與初始視窗；細節見摺疊。評分與策略仍以側欄「日線 period」為準。
 - 推薦解讀：多週期視角、停損／部位試算、失效條件、基本面
@@ -1462,8 +1462,17 @@ def main() -> None:
         page_title=t("app.page_title"),
         layout="wide",
         # 手機進來預設收起 sidebar，騰出寬度
-        initial_sidebar_state="collapsed" if _is_likely_mobile() else "expanded",
+        initial_sidebar_state="collapsed" if _is_likely_mobile() or not st.session_state.get("research_view") else "expanded",
     )
+
+    if not st.session_state.get("research_view"):
+        from market_desk import render
+        render()
+        return
+
+    if st.button("← 每日看盤 / Daily brief"):
+        st.session_state.research_view = False
+        st.rerun()
 
     st.markdown(
         """
